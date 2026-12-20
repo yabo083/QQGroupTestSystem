@@ -19,6 +19,11 @@ const ExamApp = (() => {
     };
 
     function init() {
+        var env = CryptoUtil.ensureSecureContext();
+        if (!env.ok) {
+            showLoadError(env.error, env.redirecting);
+            return;
+        }
         $('start-btn').addEventListener('click', startExam);
         $('prev-btn').addEventListener('click', prevQuestion);
         $('next-btn').addEventListener('click', nextQuestion);
@@ -44,8 +49,20 @@ const ExamApp = (() => {
             if (el) el.innerHTML = ICON.listChecks + ' 共 ' + count + ' 道选择题';
             showAnnouncement(data.settings);
         } catch (e) {
-            // 加载失败时保持默认显示
+            showLoadError('考试数据加载失败：' + (e && e.message ? e.message : '未知错误'));
         }
+    }
+
+    function showLoadError(msg, isRedirecting) {
+        var box = $('exam-load-error');
+        if (box) {
+            box.textContent = msg;
+            box.style.display = 'block';
+        } else {
+            showToast(msg, 'error');
+        }
+        var countEl = $('info-question-count');
+        if (countEl && !isRedirecting) countEl.innerHTML = ICON.xCircle + ' 题库加载失败';
     }
 
     /**

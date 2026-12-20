@@ -236,6 +236,7 @@ select{
 /* ===== 5.3 考生端 ===== */
 .start-card h1{margin-bottom:2px}
 
+.load-error{margin-top:16px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--danger-soft);color:var(--danger);font-size:13px;line-height:1.55;text-align:left}
 .exam-info{margin-top:22px;display:grid;gap:8px}
 .info-item{font-size:13.5px;color:var(--text-2)}
 .info-item .icon{color:var(--primary)}

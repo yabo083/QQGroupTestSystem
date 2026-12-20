@@ -6,6 +6,35 @@ const CryptoUtil = (() => {
     const PBKDF2_ITERATIONS = 100000;
     const SALT_LENGTH = 16;
     const IV_LENGTH = 12;
+    const INSECURE_CONTEXT_ERROR = '当前连接不安全（非 HTTPS），浏览器已禁用加密功能，无法加载题库。请改用 https:// 访问本页面。';
+    const REDIRECTING_MESSAGE = '当前连接不安全，正在切换到 HTTPS 安全连接…';
+
+    function hasSubtle() {
+        return typeof crypto !== 'undefined' && !!crypto.subtle;
+    }
+
+    function requireSubtle() {
+        if (!hasSubtle()) throw new Error(INSECURE_CONTEXT_ERROR);
+    }
+
+    /**
+     * 检查当前页面是否具备 Web Crypto 能力。
+     * crypto.subtle 仅在安全上下文（HTTPS / localhost）可用：
+     * HTTP 页面自动跳转到 HTTPS，无法跳转或仍不可用时返回给用户看的错误文案。
+     * @returns {{ok: boolean, redirecting?: boolean, error?: string}}
+     */
+    function ensureSecureContext() {
+        if (hasSubtle()) return { ok: true };
+        if (typeof location !== 'undefined' && location.protocol === 'http:') {
+            var host = location.hostname;
+            var isLocalhost = host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+            if (!isLocalhost) {
+                location.replace('https://' + location.host + location.pathname + location.search + location.hash);
+                return { ok: false, redirecting: true, error: REDIRECTING_MESSAGE };
+            }
+        }
+        return { ok: false, redirecting: false, error: INSECURE_CONTEXT_ERROR };
+    }
 
     function bufToBase64(buffer) {
         const bytes = new Uint8Array(buffer);
@@ -43,6 +72,7 @@ const CryptoUtil = (() => {
      * PBKDF2 派生 AES-256-GCM 密钥
      */
     async function deriveKey(password, salt) {
+        requireSubtle();
         const keyMaterial = await crypto.subtle.importKey(
             'raw',
             new TextEncoder().encode(password),
@@ -99,6 +129,7 @@ const CryptoUtil = (() => {
      * 每次计算约50ms，暴力4选项需~200ms/题
      */
     async function hashAnswer(salt, questionId, optionIndex) {
+        requireSubtle();
         const data = salt + ':' + questionId + ':' + optionIndex;
         const encoder = new TextEncoder();
         const keyMaterial = await crypto.subtle.importKey(
@@ -115,6 +146,7 @@ const CryptoUtil = (() => {
      * HMAC-SHA256 签名
      */
     async function hmacSign(secret, message) {
+        requireSubtle();
         const key = await crypto.subtle.importKey(
             'raw',
             new TextEncoder().encode(secret),
@@ -183,6 +215,7 @@ const CryptoUtil = (() => {
      * 管理员验证时：解码data → 对照完整题库检查每题答案是否正确
      */
     async function generateCredential(playerID, timestamp, allQuestionIds, answeredIds, answerIndices) {
+        requireSubtle();
         var data = encodeAnswerData(allQuestionIds, answeredIds, answerIndices);
         var checksumInput = playerID + '|' + timestamp + '|' + data;
         var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(checksumInput));
@@ -201,6 +234,7 @@ const CryptoUtil = (() => {
      * @param {string} code 凭证码
      */
     async function verifyCredential(allQuestions, code) {
+        requireSubtle();
         var match = code.trim().match(/^PASS-([A-Za-z0-9_]+)-(\d+)-([A-Za-z0-9_-]+)-([0-9a-f]{8})$/);
         if (!match) return { valid: false, error: '凭证码格式无效' };
 
@@ -275,6 +309,7 @@ const CryptoUtil = (() => {
     }
 
     return {
+        ensureSecureContext,
         encrypt,
         decrypt,
         hashAnswer,

@@ -29,6 +29,13 @@ const AdminApp = (() => {
     };
 
     async function init() {
+        var env = CryptoUtil.ensureSecureContext();
+        if (!env.ok) {
+            showLoginError(env.error);
+            showScreen('login-screen');
+            $('login-btn').disabled = true;
+            return;
+        }
         bindEvents();
 
         // 更新同步状态显示
@@ -145,6 +152,12 @@ const AdminApp = (() => {
     // ===== Auth =====
 
     async function handleLogin() {
+        var env = CryptoUtil.ensureSecureContext();
+        if (!env.ok) {
+            showLoginError(env.error);
+            showToast(env.error, 'error');
+            return;
+        }
         const password = $('login-password').value;
         if (!password) { showToast('请输入密码', 'error'); return; }
 
@@ -189,6 +202,16 @@ const AdminApp = (() => {
         } finally {
             showLoading(false);
         }
+    }
+
+    function showLoginError(msg) {
+        var el = $('login-error');
+        if (!el) {
+            showToast(msg, 'error');
+            return;
+        }
+        el.textContent = msg;
+        el.style.display = 'block';
     }
 
     async function handleSetup() {
